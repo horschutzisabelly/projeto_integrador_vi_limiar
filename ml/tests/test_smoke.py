@@ -1,48 +1,69 @@
-"""Testes técnicos locais sem carregar o dataset original WESAD."""
+
+"""Testes locais do Isolation Forest V2."""
 from pathlib import Path
-import os
+
 import numpy as np
 import pandas as pd
 import pytest
-from fastapi.testclient import TestClient
 
-from limiar_inferencia import carregar_bundle, inferir_features, inferir_sensores, marcar_sequencias
-from api_limiar import app, get_modelo
+from limiar_inferencia import (
+    carregar_bundle,
+    inferir_features,
+    inferir_sensores,
+    marcar_sequencias,
+)
 
-BASE=Path(__file__).resolve().parents[1]
-MODEL=BASE/'modelos/LIMIAR_N9_Random_Forest_experimental.joblib'
-LR=BASE/'modelos/LIMIAR_N9_Regressao_Logistica_experimental.joblib'
+BASE = Path(__file__).resolve().parents[1]
+MODELO = BASE / "modelos/LIMIAR_IsolationForest_V2.joblib"
 
-@pytest.mark.parametrize('model_path',[MODEL,LR])
-def test_bundle_features(model_path):
-    b=carregar_bundle(model_path)  # Confie apenas nos bundles desta equipe.
-    assert b['features']==['EDA_std','ACC_max','ACC_std','EDA_max']
-    x=pd.DataFrame([{'EDA_std':.1,'ACC_max':64.,'ACC_std':3.,'EDA_max':1.7}])
-    out=inferir_features(b,x)
-    assert len(out)==1
-    assert 0 <= float(out.score_modelo.iloc[0]) <= 1
+FEATURES = {
+    "EDA_std": 0.5,
+    "EDA_mean": 2.0,
+    "ACC_std": 0.1,
+    "BVP_max": 20.0,
+}
 
-@pytest.mark.parametrize('model_path',[MODEL,LR])
-def test_sensores_sinteticos(model_path):
-    b=carregar_bundle(model_path)
-    eda=np.linspace(1,2,120)
-    acc=np.tile([0.,0.,64.],(960,1))
-    out=inferir_sensores(b,eda,acc)
-    assert set(out['features_utilizadas'])==set(b['features'])
 
-def test_api_local(monkeypatch):
-    monkeypatch.setenv('LIMIAR_MODEL_PATH',str(MODEL))
-    get_modelo.cache_clear()
-    with TestClient(app) as client:
-        assert client.get('/health').status_code==200
-        r=client.post('/v1/predicao/features',json={'caracteristicas':{
-            'EDA_std':0.1116,'ACC_max':141.665,'ACC_std':5.354,'EDA_max':1.311}})
-        assert r.status_code==200
-        assert client.post('/v1/predicao/features',json={'caracteristicas':{'EDA_std':.1}}).status_code==422
-    get_modelo.cache_clear()
+def test_carregamento_modelo():
+    bundle = carregar_bundle(MODELO)
+    assert bundle["algoritmo"] == "IF_V2"
+    assert bundle["features"] == list(FEATURES)
+    assert bundle["limiar"] == pytest.approx(-0.06258349050782852)
+
+
+def test_inferencia_features():
+    bundle = carregar_bundle(MODELO)
+    resultado = inferir_features(
+        bundle,
+        pd.DataFrame([FEATURES]),
+    )
+    assert len(resultado) == 1
+
+    score = float(resultado["score_modelo"].iloc[0])
+    limiar = float(resultado["limiar"].iloc[0])
+    indicador = int(resultado["indicador_experimental"].iloc[0])
+
+    assert np.isfinite(score)
+    assert indicador == int(score > limiar)
+
+
+def test_sensores_sem_bvp():
+    bundle = carregar_bundle(MODELO)
+    eda = np.linspace(1, 2, 120)
+    acc = np.tile([0.0, 0.0, 64.0], (960, 1))
+
+    with pytest.raises(ValueError, match="BVP"):
+        inferir_sensores(bundle, eda, acc)
+
 
 def test_sequencia_temporal():
-    data=pd.DataFrame({'participante':['S2']*4,'inicio_s':[0,15,30,90],
-                       'indicador_experimental':[1,1,1,1]})
-    out=marcar_sequencias(data)
-    assert out['janelas_consecutivas'].tolist()==[1,2,3,1]
+    dados = pd.DataFrame({
+        "participante": ["S2"] * 4,
+        "inicio_s": [0, 15, 30, 90],
+        "indicador_experimental": [1, 1, 1, 1],
+    })
+
+    resultado = marcar_sequencias(dados)
+    assert resultado["janelas_consecutivas"].tolist() == [
+        1, 2, 3, 1
+    ]
