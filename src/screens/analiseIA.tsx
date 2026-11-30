@@ -17,6 +17,7 @@ import {
   type SaudeLimiar,
 } from '../services/limiarApi';
 import type {RegistroAnaliseIA, ResultadoLimiar} from '../types/analiseIA';
+import SimulacaoWESAD from '../components/SimulacaoWESAD';
 
 type Props = {
   registros: RegistroAnaliseIA[];
@@ -179,6 +180,7 @@ export default function AnaliseIA({
           </View>
         )}
 
+        <SimulacaoWESAD onRegistrar={onRegistrar} />
         <View style={styles.cartao}>
           <Text style={styles.subtitulo}>Últimas análises desta sessão ({registros.length})</Text>
           {registros.length === 0 ? (
