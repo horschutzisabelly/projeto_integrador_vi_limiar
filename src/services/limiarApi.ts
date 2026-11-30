@@ -7,6 +7,33 @@ export type SaudeLimiar = {
   aviso: string;
 };
 
+
+export type ParticipanteWESAD = {
+  participante: string;
+  total_janelas: number;
+};
+
+export type ListaParticipantesWESAD = {
+  participantes: ParticipanteWESAD[];
+  aviso: string;
+};
+
+export type ResultadoJanelaWESAD = ResultadoLimiar & {
+  participante: string;
+  indice: number;
+  total_janelas: number;
+  janela: number;
+  inicio_s: number;
+  fim_s: number;
+  caracteristicas: {
+    EDA_std: number;
+    EDA_mean: number;
+    ACC_std: number;
+    BVP_max: number;
+  };
+};
+
+
 export type JanelaSensores = {
   eda: number[];
   acc: number[][];
@@ -111,4 +138,44 @@ export async function analisarSensores(
   return validarResultado(
     await requisicao<ResultadoLimiar>('/v1/predicao/sensores', janela),
   );
+}
+
+
+export async function listarParticipantesWESAD():
+  Promise<ListaParticipantesWESAD> {
+  return requisicao<ListaParticipantesWESAD>(
+    '/v1/simulacao/participantes'
+  );
+}
+
+export async function analisarJanelaWESAD(
+  participante: string,
+  indice: number,
+): Promise<ResultadoJanelaWESAD> {
+  if (!/^[A-Za-z0-9_-]+$/.test(participante)) {
+    throw new Error('Participante inválido.');
+  }
+
+  if (!Number.isInteger(indice) || indice < 0) {
+    throw new Error('Índice da janela inválido.');
+  }
+
+  const resposta = await requisicao<ResultadoJanelaWESAD>(
+    `/v1/simulacao/janela/${participante}/${indice}`
+  );
+
+  validarResultado(resposta);
+
+  if (
+    resposta.participante !== participante ||
+    resposta.indice !== indice ||
+    !Number.isFinite(resposta.inicio_s) ||
+    !Number.isFinite(resposta.fim_s) ||
+    !Number.isInteger(resposta.total_janelas) ||
+    resposta.total_janelas < 1
+  ) {
+    throw new Error('A API retornou uma janela WESAD inválida.');
+  }
+
+  return resposta;
 }

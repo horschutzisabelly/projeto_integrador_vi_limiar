@@ -9,6 +9,7 @@ from typing import Literal
 from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+from simulacao_wesad import listar_participantes, obter_janela
 
 from limiar_inferencia import AVISO, carregar_bundle, inferir_features, inferir_sensores
 import pandas as pd
@@ -73,3 +74,54 @@ def predicao_sensores(body: SensorRequest):
                                 unidades_acc=body.unidades_acc)
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+
+
+@app.get("/v1/simulacao/participantes")
+def participantes_simulacao():
+    try:
+        return {
+            "participantes": listar_participantes(),
+            "aviso": AVISO,
+        }
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.get("/v1/simulacao/janela/{participante}/{indice}")
+def janela_simulacao(participante: str, indice: int):
+    try:
+        janela = obter_janela(participante, indice)
+
+        dados = pd.DataFrame([janela["caracteristicas"]])
+
+        resultado = inferir_features(
+            get_modelo(),
+            dados,
+        ).iloc[0]
+
+        return {
+            "participante": janela["participante"],
+            "indice": janela["indice"],
+            "total_janelas": janela["total_janelas"],
+            "janela": janela["janela"],
+            "inicio_s": janela["inicio_s"],
+            "fim_s": janela["fim_s"],
+            "caracteristicas": janela["caracteristicas"],
+            "score_modelo": float(resultado["score_modelo"]),
+            "limiar": float(resultado["limiar"]),
+            "indicador_experimental": int(
+                resultado["indicador_experimental"]
+            ),
+            "interpretacao": str(resultado["interpretacao"]),
+            "aviso": AVISO,
+        }
+
+    except IndexError:
+        raise HTTPException(
+            status_code=404,
+            detail="Fim da simulacao para este participante.",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
