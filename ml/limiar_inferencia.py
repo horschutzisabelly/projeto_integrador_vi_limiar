@@ -40,6 +40,13 @@ def carregar_bundle(caminho: str | Path) -> dict[str, Any]:
     bundle = joblib.load(caminho)
     if not isinstance(bundle, dict):
         raise ValueError('Formato não suportado: esperado bundle com metadados.')
+    
+    if 'limiar_v2' in bundle:
+        bundle = dict(bundle)
+        bundle['limiar'] = float(bundle['limiar_v2'])
+        bundle['algoritmo'] = 'IF_V2'
+        bundle['personalizado'] = False
+
     campos = {'modelo', 'algoritmo', 'features', 'limiar', 'personalizado'}
     if not campos.issubset(bundle):
         raise ValueError(f'Bundle incompleto: {sorted(campos-set(bundle))}')

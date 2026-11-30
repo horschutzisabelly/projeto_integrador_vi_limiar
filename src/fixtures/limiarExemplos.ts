@@ -2,20 +2,22 @@ import type {JanelaSensores} from '../services/limiarApi';
 
 // Valores inteiramente artificiais para demonstrar a comunicacao com o modelo.
 // Nao provem de um participante e nao possuem valor clinico.
+
 export const EXEMPLOS_FEATURES = {
   referencia: {
     EDA_std: 0.01,
-    ACC_max: 76.32,
+    EDA_mean: 0.42,
     ACC_std: 1.47,
-    EDA_max: 0.42,
+    BVP_max: 20.0,
   },
   variacao: {
-    EDA_std: 0.2,
-    ACC_max: 135,
-    ACC_std: 5,
-    EDA_max: 4,
+    EDA_std: 0.5,
+    EDA_mean: 2.0,
+    ACC_std: 0.1,
+    BVP_max: 20.0,
   },
 };
+
 
 // 30 segundos de sinais artificiais na escala numerica ilustrativa WESAD:
 // EDA: 4 Hz * 30 s = 120 amostras

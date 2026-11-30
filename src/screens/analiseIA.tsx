@@ -27,11 +27,13 @@ type Props = {
 
 type Exemplo = 'referencia' | 'variacao' | 'sensores';
 
+
 function explicarResultado(resultado: ResultadoLimiar): string {
   return resultado.indicador_experimental === 1
-    ? 'Padrão semelhante à condição de stress experimental estudada no WESAD.'
-    : 'Padrão semelhante à condição de referência estudada no WESAD.';
+    ? 'O Isolation Forest identificou um padrão fisiológico anômalo em relação ao baseline experimental do WESAD.'
+    : 'O Isolation Forest não identificou uma anomalia acima do limiar calibrado nesta amostra.';
 }
+
 
 export default function AnaliseIA({
   registros,
@@ -141,7 +143,7 @@ export default function AnaliseIA({
           <Pressable accessibilityRole="button" disabled={ocupado} onPress={() => void executarExemplo('variacao')} style={[styles.botao, ocupado && styles.desabilitado]}>
             <Text style={styles.botaoTexto}>Analisar exemplo B · variação</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" disabled={ocupado} onPress={() => void executarExemplo('sensores')} style={[styles.botaoContorno, ocupado && styles.desabilitado]}>
+          <Pressable accessibilityRole="button" disabled={true} onPress={() => void executarExemplo('sensores')} style={[styles.botaoContorno, styles.desabilitado]}>
             <Text style={styles.link}>Analisar janela sintética EDA + ACC (30 s)</Text>
           </Pressable>
           {carregandoPrevisao && <ActivityIndicator color="#315D50" />}
@@ -164,15 +166,15 @@ export default function AnaliseIA({
             <View style={styles.metricas}>
               <View style={styles.metrica}>
                 <Text style={styles.textoPequeno}>Score do modelo</Text>
-                <Text style={styles.numero}>{(resultado.score_modelo * 100).toFixed(1)}%</Text>
+                <Text style={styles.numero}>{resultado.score_modelo.toFixed(4)}</Text>
               </View>
               <View style={styles.metrica}>
                 <Text style={styles.textoPequeno}>Limiar configurado</Text>
-                <Text style={styles.numero}>{(resultado.limiar * 100).toFixed(1)}%</Text>
+                <Text style={styles.numero}>{resultado.limiar.toFixed(4)}</Text>
               </View>
             </View>
             <Text style={styles.textoPequeno}>
-              O score expressa a saída do classificador, não a probabilidade clínica de sobrecarga sensorial.
+              O score representa o grau de anomalia identificado pelo Isolation Forest em relação ao padrão experimental. Não representa uma probabilidade de crise.
             </Text>
           </View>
         )}
@@ -184,7 +186,9 @@ export default function AnaliseIA({
           ) : registros.slice(0, 4).map(registro => (
             <View key={registro.id} style={styles.registro}>
               <Text style={styles.valor}>{registro.exemplo}</Text>
-              <Text style={styles.textoPequeno}>{registro.dataHora} · score {(registro.resultado.score_modelo * 100).toFixed(1)}%</Text>
+              <Text style={styles.textoPequeno}>
+              {registro.dataHora} · Score de anomalia: {registro.resultado.score_modelo.toFixed(4)}
+            </Text>
             </View>
           ))}
           <Pressable accessibilityRole="button" onPress={onVerHistorico} style={styles.botaoContorno}>

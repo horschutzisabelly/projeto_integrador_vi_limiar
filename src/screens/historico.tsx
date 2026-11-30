@@ -58,7 +58,7 @@ export default function Historico({
                 </Text>
                 <Text style={styles.texto}>{registro.exemplo}</Text>
                 <Text style={styles.situacao}>
-                  Score {(registro.resultado.score_modelo * 100).toFixed(1)}% · limiar {(registro.resultado.limiar * 100).toFixed(1)}%
+                  Score de anomalia: {registro.resultado.score_modelo.toFixed(4)} · Limiar: {registro.resultado.limiar.toFixed(4)}
                 </Text>
                 <Text style={styles.linkDetalhes}>Ver análise da IA →</Text>
               </View>
