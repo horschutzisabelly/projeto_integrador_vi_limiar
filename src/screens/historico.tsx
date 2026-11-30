@@ -130,7 +130,7 @@ export default function Historico({
         </Pressable>
 
         <Text style={styles.observacao}>
-          Esta demonstração não faz diagnóstico. As previsões da IA são armazenadas apenas na sessão atual, sem dados de pessoas reais.
+          Esta demonstração não faz diagnóstico. As previsões da IA são armazenadas neste aparelho, sem dados de pessoas reais.
         </Text>
       </ScrollView>
     </View>
