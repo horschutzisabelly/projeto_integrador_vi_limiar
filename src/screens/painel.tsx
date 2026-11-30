@@ -123,10 +123,12 @@ export default function Painel({
             {ultimoRegistroIA
               ? `Último resultado: ${ultimoRegistroIA.resultado.indicador_experimental === 1 ? 'variação experimental' : 'referência experimental'}`
               : 'Ainda não executada nesta sessão'}
-          </Text>
+          </Text>        
           {ultimoRegistroIA && (
             <Text style={styles.texto}>
-              Score do modelo: {(ultimoRegistroIA.resultado.score_modelo * 100).toFixed(1)}% · {ultimoRegistroIA.dataHora}
+              Score de anomalia: {ultimoRegistroIA.resultado.score_modelo.toFixed(4)}
+              {' · '}
+              {ultimoRegistroIA.dataHora}
             </Text>
           )}
           <Text style={styles.observacao}>
