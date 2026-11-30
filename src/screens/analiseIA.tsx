@@ -182,9 +182,9 @@ export default function AnaliseIA({
 
         <SimulacaoWESAD onRegistrar={onRegistrar} />
         <View style={styles.cartao}>
-          <Text style={styles.subtitulo}>Últimas análises desta sessão ({registros.length})</Text>
+          <Text style={styles.subtitulo}>Últimas análises salvas no aparelho ({registros.length})</Text>
           {registros.length === 0 ? (
-            <Text style={styles.textoPequeno}>Nenhuma análise executada nesta sessão.</Text>
+            <Text style={styles.textoPequeno}>Nenhuma análise salva no aparelho.</Text>
           ) : registros.slice(0, 4).map(registro => (
             <View key={registro.id} style={styles.registro}>
               <Text style={styles.valor}>{registro.exemplo}</Text>
@@ -201,7 +201,7 @@ export default function AnaliseIA({
         <Text style={styles.rodape}>
           O modelo foi treinado para diferenciar baseline e stress experimental no WESAD.
           Não é um detector validado de sobrecarga sensorial em pessoas com TEA e não gera alertas clínicos.
-          O armazenamento deste exemplo é apenas em memória e se perde ao fechar o aplicativo.
+          As últimas 50 análises ficam salvas neste aparelho.
         </Text>
       </ScrollView>
     </View>

@@ -122,7 +122,7 @@ export default function Painel({
           <Text style={styles.valor}>
             {ultimoRegistroIA
               ? `Último resultado: ${ultimoRegistroIA.resultado.indicador_experimental === 1 ? 'variação experimental' : 'referência experimental'}`
-              : 'Ainda não executada nesta sessão'}
+              : 'Ainda não salva no aparelho'}
           </Text>
           {ultimoRegistroIA && (
             <Text style={styles.texto}>

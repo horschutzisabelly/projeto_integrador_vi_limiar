@@ -1,3 +1,4 @@
+import {lerPreferencias, gravarPreferencias} from '../services/bancoLocal';
 import {useState} from 'react';
 
 export type Preferencias = {
@@ -7,11 +8,7 @@ export type Preferencias = {
 };
 
 export function useSettings() {
-  const [preferencias, setPreferencias] = useState<Preferencias>({
-    som: false,
-    notificacoes: false,
-    volume: 25,
-  });
+  const [preferencias, setPreferencias] = useState<Preferencias>(lerPreferencias);
 
   const [mensagem, setMensagem] = useState('');
 
@@ -37,7 +34,12 @@ export function useSettings() {
   }
 
   function salvar() {
-    setMensagem('Preferências aplicadas nesta sessão de teste.');
+    try {
+      gravarPreferencias(preferencias);
+      setMensagem('Preferências salvas neste aparelho.');
+    } catch {
+      setMensagem('Falha ao salvar as preferências. Tente novamente.');
+    }
   }
 
   return {
