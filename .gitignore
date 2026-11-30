@@ -67,3 +67,6 @@ venv/
 .env.*
 !.env.example
 *.keystore
+
+# Resultados individuais da avaliacao experimental WESAD
+ml/resultados_simulacao/*.csv
