@@ -6,7 +6,7 @@ Nenhum endpoint representa diagnóstico, recomendação de saúde ou alerta clí
 import os
 from functools import lru_cache
 from typing import Literal
-
+from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
@@ -15,12 +15,27 @@ import pandas as pd
 
 app = FastAPI(title='LIMIAR — API experimental WESAD', version='0.1.0')
 
+
 @lru_cache(maxsize=1)
 def get_modelo():
-    path = os.getenv('LIMIAR_MODEL_PATH')
-    if not path:
-        raise RuntimeError('Defina LIMIAR_MODEL_PATH com um modelo confiável da equipe.')
-    return carregar_bundle(path)
+    modelo_padrao = (
+        Path(__file__).resolve().parent
+        / 'modelos'
+        / 'LIMIAR_IsolationForest_V2.joblib'
+    )
+
+    caminho_modelo = os.getenv(
+        'LIMIAR_MODEL_PATH',
+        str(modelo_padrao)
+    )
+
+    if not Path(caminho_modelo).is_file():
+        raise RuntimeError(
+            f'Modelo não encontrado: {caminho_modelo}'
+        )
+
+    return carregar_bundle(caminho_modelo)
+
 
 class FeatureRequest(BaseModel):
     caracteristicas: dict[str, float]

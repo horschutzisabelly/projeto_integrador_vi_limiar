@@ -1,495 +1,211 @@
 # LIMIAR
 
-Aplicativo acadêmico desenvolvido no Projeto Integrador VI, com o objetivo de estudar o uso de inteligência artificial no acompanhamento de sinais fisiológicos e investigar sua possível aplicação na identificação de padrões relacionados à sobrecarga sensorial em pessoas com Transtorno do Espectro Autista (TEA).
+Aplicativo acadêmico desenvolvido no Projeto Integrador VI para estudar a análise de sinais fisiológicos e investigar, futuramente, sua possível aplicação no contexto de sobrecarga sensorial em pessoas com Transtorno do Espectro Autista (TEA).
 
-O projeto combina um aplicativo mobile desenvolvido em React Native com modelos de aprendizado de máquina treinados em Python, utilizando o dataset WESAD.
+O projeto combina **React Native/Expo** no aplicativo e **Python/FastAPI/scikit-learn** na inteligência artificial, com dados do dataset **WESAD**.
 
-Atualmente, conseguimos concluir o treinamento experimental dos modelos e realizar a integração entre o aplicativo e a inteligência artificial por meio de uma API FastAPI.
+**Estado atual:** o modelo principal integrado é o **Isolation Forest V2**. A integração já foi testada em um iPhone com Expo Go, utilizando exemplos artificiais de características fisiológicas.
 
-A integração já foi testada em um iPhone utilizando Expo Go, com dados artificiais enviados ao modelo Random Forest e resultados apresentados diretamente no aplicativo.
-
-**Importante:** o LIMIAR ainda é um protótipo acadêmico. Os modelos foram treinados para diferenciar condições de referência e stress experimental no WESAD, não sendo validados para diagnosticar ou identificar sobrecarga sensorial em pessoas com TEA.
+> **Importante:** o LIMIAR é um protótipo experimental. O WESAD contém condições de referência (*baseline*) e estresse induzido em laboratório. O modelo **não foi validado** para diagnosticar ou identificar sobrecarga sensorial em pessoas com TEA, e os resultados **não constituem alertas clínicos**.
 
 ## Objetivo
 
-Desenvolver um aplicativo mobile capaz de acompanhar informações relacionadas a sinais fisiológicos, apresentar resultados de análises, registrar eventos e permitir que o usuário forneça feedback sobre sua experiência.
+Permitir a visualização e análise experimental de sinais fisiológicos, exibir os resultados da IA e, futuramente, estudar a simulação contínua dos dados, o histórico persistente e os alertas experimentais. A integração com sensores vestíveis reais não faz parte da etapa atual.
 
-A proposta é utilizar modelos de inteligência artificial para analisar padrões desses sinais e, futuramente, estudar a possibilidade de integração com dispositivos vestíveis.
+## Tecnologias
 
-Nesta etapa, o projeto já permite enviar dados artificiais para um modelo treinado e visualizar as previsões no aplicativo.
+- **Aplicativo:** React Native, Expo e TypeScript.
+- **API e IA:** Python, FastAPI, Uvicorn, scikit-learn, pandas, NumPy e joblib.
+- **Desenvolvimento:** Google Colab, VS Code, Git/GitHub e Expo Go.
 
-## Tecnologias utilizadas
+O SQLite é uma possibilidade de armazenamento local, mas sua integração ainda não foi concluída.
 
-**Frontend**
-- React Native
-- Expo
-- TypeScript
+## Inteligência artificial
 
-**Backend e inteligência artificial**
-- Python
-- FastAPI
-- Uvicorn
-- Scikit-learn
-- Pandas
-- NumPy
-- Joblib
+O desenvolvimento incluiu experimentos com **Isolation Forest**, **Random Forest** e **Regressão Logística**, incluindo avaliações com separação de participantes (*Leave-One-Participant-Out*, LOPO) e ajustes de características e limiares.
 
-**Ferramentas utilizadas**
-- Google Colab
-- Visual Studio Code
-- Git e GitHub
-- Expo Go
+### Modelo principal: Isolation Forest V2
 
-O SQLite está previsto para o armazenamento local das informações, mas sua integração ainda não foi concluída.
+O arquivo utilizado na execução principal é:
 
-## Inteligência Artificial
+`ml/modelos/LIMIAR_IsolationForest_V2.joblib`
 
-A parte de inteligência artificial foi desenvolvida utilizando o dataset WESAD, que contém sinais fisiológicos registrados em diferentes condições experimentais.
+O modelo usa estas quatro características, na ordem esperada pelo pipeline:
 
-Durante o desenvolvimento, trabalhamos inicialmente com o Isolation Forest e, posteriormente, realizamos comparações com Random Forest e Regressão Logística.
+| Característica | Significado |
+|---|---|
+| `EDA_std` | Desvio-padrão da atividade eletrodérmica |
+| `EDA_mean` | Média da atividade eletrodérmica |
+| `ACC_std` | Desvio-padrão da aceleração |
+| `BVP_max` | Valor máximo do sinal de volume sanguíneo pulsátil |
 
-Para melhorar a avaliação dos modelos, utilizamos validação por participante (Leave-One-Participant-Out — LOPO), separando os participantes utilizados no treinamento daqueles utilizados no teste de cada rodada.
+O limiar experimental é **`-0.06258349050782852`**. A saída `score_modelo` é uma **pontuação de anomalia**, que pode ser negativa ou positiva: **não é porcentagem nem probabilidade clínica**. Na regra de inferência atual, `score_modelo > limiar` produz `indicador_experimental = 1`.
 
-Também realizamos seleção de características e ajustes nos limiares de classificação.
+### Modelos comparativos e resultados históricos
 
-### Modelos utilizados
+Random Forest e Regressão Logística foram usados como **comparadores experimentais**, e não são mais carregados como modelos principais do aplicativo. Os arquivos `.joblib` comparativos foram retirados da pasta de execução; os notebooks e relatórios permanecem disponíveis como evidências acadêmicas.
 
-Os dois modelos finais desta etapa foram:
-
-- Random Forest
-- Regressão Logística
-
-### Resultados obtidos
-
-| Modelo | Recall | F1-score | Taxa de falsos positivos |
+| Modelo comparativo | Recall médio | F1 médio | Taxa média de falsos positivos em baseline |
 |---|---:|---:|---:|
 | Random Forest | 40,4% | 49,9% | 8,0% |
 | Regressão Logística | 55,3% | 60,7% | 13,3% |
 
-A Regressão Logística apresentou melhores resultados de recall e F1-score, enquanto o Random Forest apresentou menor taxa de falsos positivos.
+Essas métricas pertencem **aos experimentos comparativos**, não devem ser apresentadas como métricas do Isolation Forest V2. Em uma avaliação histórica, a regra simulada de três janelas consecutivas e 300 segundos de espera produziu aproximadamente 1,10 e 2,20 falsos alertas por hora de baseline para Random Forest e Regressão Logística, respectivamente. Esses números não comprovam segurança clínica.
 
-Para a primeira integração com o aplicativo, utilizamos o Random Forest com limiar experimental de 72%.
+Para as métricas próprias do Isolation Forest V2, consulte os experimentos/notebooks correspondentes; não substitua seus resultados pelos números desta tabela.
 
-As características utilizadas pelo modelo são:
+## Integração com o aplicativo
 
-- `EDA_std`: desvio-padrão da atividade eletrodérmica;
-- `EDA_max`: valor máximo da atividade eletrodérmica;
-- `ACC_std`: desvio-padrão da magnitude da aceleração;
-- `ACC_max`: valor máximo da magnitude da aceleração.
+1. O aplicativo React Native envia um conjunto de características artificiais à FastAPI.
+2. A API valida os dados e os encaminha ao Isolation Forest V2.
+3. O modelo calcula a pontuação de anomalia e a compara com o limiar experimental.
+4. A API devolve o `score_modelo`, o `limiar` e o `indicador_experimental`.
+5. O aplicativo apresenta os resultados e os registra no histórico **da sessão**.
 
-Os modelos treinados estão disponíveis na pasta `ml/modelos/`.
+### Funcionalidades disponíveis
 
-## Integração da IA com o aplicativo
+- Tela de análise experimental com IA e verificação de conexão com a API.
+- Exemplos artificiais **A (referência)** e **B (variação)**, com as quatro características exigidas pelo modelo.
+- Exibição do score e limiar como **números**, sem símbolo de `%`.
+- Histórico de análises durante a sessão e tratamento de erros de conexão.
+- **Exemplo C (sinais sintéticos EDA/ACC) desabilitado**, pois não fornece `BVP_max` e, portanto, não é compatível com o modelo principal atual.
 
-Após finalizar a etapa de treinamento, desenvolvemos uma API utilizando FastAPI para permitir a comunicação entre a inteligência artificial e o aplicativo React Native.
+As análises reais da IA devem ser diferenciadas dos alertas fictícios já presentes em outras telas do protótipo.
 
-O funcionamento acontece da seguinte forma:
-
-1. O aplicativo envia dados para a API FastAPI.
-2. A API recebe os dados e os encaminha ao modelo treinado.
-3. O modelo Random Forest realiza a previsão.
-4. A API devolve o score, o limiar e a classificação experimental.
-5. O aplicativo apresenta o resultado para o usuário.
-6. A análise é registrada no histórico da sessão.
-
-A integração já está funcionando com dados artificiais, sem a necessidade de conectar um sensor físico.
-
-### Funcionalidades implementadas
-
-- Tela de análise experimental com IA;
-- Comunicação entre React Native e FastAPI;
-- Verificação de conexão com o backend;
-- Envio de características fisiológicas artificiais;
-- Envio de janelas sintéticas de EDA e acelerômetro;
-- Execução de previsões utilizando o Random Forest;
-- Exibição do score e limiar utilizados;
-- Histórico das análises realizadas durante a sessão;
-- Tratamento de erros de conexão e respostas da API.
-
-As previsões experimentais são apresentadas separadamente dos alertas fictícios que já existiam no aplicativo.
-
-## Estrutura do projeto
+## Estrutura relevante do projeto
 
 ```text
 projeto_integrador_vi_limiar/
-│
 ├── assets/
-│
 ├── docs/
 │   └── INTEGRACAO_IA.md
-│
 ├── ml/
 │   ├── api_limiar.py
 │   ├── limiar_inferencia.py
-│   ├── treinar_limiar_final.py
-│   ├── requirements.txt
-│   │
 │   ├── modelos/
-│   │   ├── LIMIAR_N9_Random_Forest_experimental.joblib
-│   │   └── LIMIAR_N9_Regressao_Logistica_experimental.joblib
-│   │
+│   │   └── LIMIAR_IsolationForest_V2.joblib
 │   ├── notebooks/
 │   ├── resultados/
-│   └── tests/
-│
+│   ├── tests/
+│   ├── treinar_limiar_final.py
+│   ├── README.md
+│   └── requirements.txt
 ├── src/
-│   ├── components/
 │   ├── fixtures/
-│   ├── hooks/
 │   ├── screens/
 │   ├── services/
-│   ├── styles/
-│   ├── types/
-│   └── validacao/
-│
+│   └── ...
 ├── .env.example
 ├── App.tsx
 ├── package.json
 └── README.md
 ```
 
-## Como executar o projeto
+## Como executar
 
-### 1. Requisitos
+### 1. Preparar o aplicativo
 
-Antes de começar, é necessário ter:
+Requisitos: Git, Node.js/npm, Python, um editor de código e Expo Go compatível. Para testar no celular, ele e o computador devem estar na **mesma rede Wi-Fi**.
 
-- Git;
-- Node.js em versão LTS;
-- npm;
-- Python;
-- Visual Studio Code ou outro editor;
-- Expo Go compatível com a versão do Expo utilizada no projeto.
-
-Para testar em um celular físico, o computador e o celular devem estar conectados à mesma rede Wi-Fi.
-
-### 2. Clonar o repositório
-
-Clone o repositório:
-
-```bash
-git clone https://github.com/horschutzisabelly/projeto_integrador_vi_limiar.git
-```
-
-Entre na pasta:
-
-```bash
-cd projeto_integrador_vi_limiar
-```
-
-Certifique-se de utilizar a versão atualizada da branch principal:
-
-```bash
-git switch main
-git pull origin main
-```
-
-### 3. Instalar as dependências do aplicativo
-
-Na raiz do projeto, execute:
+Na raiz do projeto:
 
 ```bash
 npm install
-```
-
-Para verificar o código TypeScript:
-
-```bash
 npx tsc --noEmit
 ```
 
-Se não aparecerem erros, o aplicativo estará pronto para ser iniciado.
+### 2. Preparar e testar a IA
 
-### 4. Instalar as dependências da IA
-
-Abra um terminal e entre na pasta `ml`:
+No macOS/Linux, a partir da raiz:
 
 ```bash
 cd ml
-```
-
-Instale as bibliotecas Python:
-
-```bash
+python3 -m venv .venv   # apenas se o ambiente ainda não existir
+source .venv/bin/activate
 python -m pip install -r requirements.txt
+python -m pytest tests/ -q
 ```
 
-Para executar os testes automatizados:
+No Windows PowerShell, ative o ambiente virtual com `.venv\Scripts\Activate.ps1` (após criá-lo, se necessário). **Não é preciso definir `LIMIAR_MODEL_PATH`**, pois a API carrega o Isolation Forest V2 automaticamente.
+
+Se `LIMIAR_MODEL_PATH` já estiver definida com um modelo antigo, remova essa configuração antes de iniciar: `unset LIMIAR_MODEL_PATH` (macOS/Linux) ou `Remove-Item Env:LIMIAR_MODEL_PATH` (PowerShell, quando existir).
+
+### 3. Iniciar a FastAPI
+
+Dentro da pasta `ml/`, com o ambiente virtual ativado:
 
 ```bash
-python -m pytest -q
-```
-
-### 5. Configurar o modelo Random Forest
-
-No Windows PowerShell, dentro da pasta `ml`, execute:
-
-```powershell
-$env:LIMIAR_MODEL_PATH = "$((Get-Location).Path)\modelos\LIMIAR_N9_Random_Forest_experimental.joblib"
-```
-
-Esse comando define o modelo que será carregado pela API.
-
-### 6. Iniciar a API FastAPI
-
-No mesmo terminal, execute:
-
-```powershell
 python -m uvicorn api_limiar:app --host 0.0.0.0 --port 8000
 ```
 
-O servidor será iniciado na porta 8000.
+Abra `http://127.0.0.1:8000/health`. A resposta deve conter `"status": "ok"`, `"algoritmo": "IF_V2"` e as características `EDA_std`, `EDA_mean`, `ACC_std` e `BVP_max`.
 
-Mantenha esse terminal aberto enquanto estiver testando o aplicativo.
+**Segurança:** `--host 0.0.0.0` permite conexões da rede local. Use somente rede privada confiável; a API não oferece autenticação ou HTTPS de produção e não deve ser exposta à internet.
 
-**Atenção:** essa configuração disponibiliza a API na rede local. Utilize somente uma rede privada confiável. O backend ainda não possui autenticação ou HTTPS e não deve ser exposto à internet.
+### 4. Configurar a conexão do celular
 
-Para confirmar que a API está funcionando, abra no navegador do computador:
-
-http://127.0.0.1:8000/health
-
-A resposta deverá conter:
-
-```json
-{
-  "status": "ok",
-  "algoritmo": "Random_Forest",
-  "features": [
-    "EDA_std",
-    "ACC_max",
-    "ACC_std",
-    "EDA_max"
-  ]
-}
-```
-
-A resposta completa também contém um aviso sobre o caráter experimental do modelo.
-
-### 7. Descobrir o IP do computador
-
-Abra outro terminal do PowerShell e execute:
-
-```powershell
-ipconfig
-```
-
-Procure o endereço IPv4 do adaptador Wi-Fi utilizado pelo computador.
-
-Exemplo:
-
-```text
-192.168.0.15
-```
-
-Esse endereço é apenas um exemplo. Cada integrante deverá utilizar o IP do próprio computador.
-
-### 8. Configurar o endereço da API
-
-Na raiz do projeto, copie o arquivo `.env.example` para `.env.local`.
-
-No PowerShell:
-
-```powershell
-Copy-Item .env.example .env.local
-```
-
-Abra o arquivo `.env.local` e configure o endereço:
+Na raiz do repositório, crie `.env.local` a partir de `.env.example` e ajuste o IP do computador. Por exemplo:
 
 ```env
 EXPO_PUBLIC_LIMIAR_API_URL=http://192.168.0.15:8000
 ```
 
-Substitua `192.168.0.15` pelo IPv4 do seu computador.
+**O IP acima é apenas um exemplo.** No macOS, veja o IP Wi-Fi nas Configurações do Sistema ou use `ipconfig getifaddr en0` se a interface Wi-Fi for `en0`. No Windows, use `ipconfig` e procure o IPv4 da interface Wi-Fi.
 
-O arquivo `.env.local` não deve ser enviado ao GitHub, pois contém configurações específicas do ambiente local.
+No navegador do celular, abra `http://IP_DO_COMPUTADOR:8000/health` para conferir a conexão. Não publique `.env.local` no GitHub.
 
-### 9. Testar a conexão pelo celular
+### 5. Iniciar o Expo
 
-Com a API funcionando, conecte o celular à mesma rede Wi-Fi do computador.
-
-Abra o navegador do celular e acesse o endereço IP configurado, seguido de `/health`.
-
-Exemplo:
-
-```text
-http://192.168.0.15:8000/health
-```
-
-Se o navegador apresentar a resposta com `"status": "ok"`, significa que o celular consegue acessar a API.
-
-Caso não funcione, confira o IP, a rede Wi-Fi e as configurações do Firewall do Windows.
-
-### 10. Iniciar o Expo
-
-Abra um segundo terminal na raiz do projeto, mantendo a FastAPI executando no primeiro.
-
-Execute:
-
-```bash
-npx expo start
-```
-
-O Expo apresentará um QR Code para abrir o aplicativo no Expo Go.
-
-Se houver problemas de autenticação, utilize:
-
-```bash
-npx expo login
-```
-
-Confira a conta conectada:
-
-```bash
-npx expo whoami
-```
-
-Entre com a mesma conta utilizada no Expo Go do celular.
-
-Se necessário, reinicie o servidor:
+Em outro terminal, na raiz do projeto, mantendo a FastAPI em execução:
 
 ```bash
 npx expo start --clear
 ```
 
-Se a conexão do Expo não funcionar pela rede local, tente:
+Abra o QR Code no Expo Go. Caso use o modo `--tunnel`, lembre-se de que ele não substitui a necessidade de acesso do celular ao endereço da FastAPI.
 
-```bash
-npx expo start --tunnel
-```
+### 6. Testar a análise de IA
 
-O modo Tunnel ajuda na conexão com o Expo, mas não substitui a configuração do endereço da API.
+No aplicativo, entre na área de **Análise com IA** e verifique se a conexão informa o algoritmo **IF_V2**. Execute os exemplos A e B e confirme que o resultado mostra pontuação de anomalia e limiar, **sem porcentagem**. O Exemplo C deve permanecer indisponível até o suporte a BVP ser implementado.
 
-## Acesso demonstrativo
+## Endpoints
 
-Para entrar no aplicativo LIMIAR, utilize:
-
-- **E-mail:** `limiar@gmail.com`
-- **Senha:** `Limiar123`
-
-Esses dados são fixos e utilizados somente para demonstração.
-
-O cadastro e a redefinição de senha ainda não alteram as credenciais utilizadas no login.
-
-## Como testar a inteligência artificial
-
-Após entrar no aplicativo:
-
-1. Acesse o painel principal.
-2. Clique em **Abrir análise com IA**.
-3. Verifique a conexão com a API.
-4. Confirme que aparece **Conectado · Random Forest**.
-5. Execute os três exemplos disponíveis.
-
-### Exemplo A — Referência artificial
-
-Envia um conjunto de características artificiais para testar o comportamento do modelo em um exemplo de referência.
-
-### Exemplo B — Variação artificial
-
-Envia outro conjunto de características artificiais para testar uma classificação de variação experimental.
-
-### Exemplo C — Sinais EDA/ACC
-
-Envia uma janela sintética correspondente a 30 segundos de dados fisiológicos, contendo:
-
-- 120 amostras de EDA;
-- 960 amostras de acelerômetro triaxial.
-
-A API calcula as características a partir desses sinais e utiliza o modelo treinado para realizar a previsão.
-
-### Resultados dos testes realizados
-
-Em 21/11/2026, realizamos testes da integração utilizando um iPhone com Expo Go.
-
-| Teste | Score | Limiar | Resultado |
-|---|---:|---:|---|
-| Exemplo A | 4,2% | 72,0% | Referência experimental |
-| Exemplo B | 79,0% | 72,0% | Variação experimental |
-| Exemplo C | 55,9% | 72,0% | Referência experimental |
-
-Esses resultados foram obtidos utilizando o modelo Random Forest.
-
-Os scores são saídas do classificador e não representam probabilidades clínicas de sobrecarga sensorial.
-
-Também conseguimos visualizar os registros das análises no histórico da sessão.
-
-## Endpoints da API
-
-A FastAPI disponibiliza os seguintes endpoints:
-
-| Método | Endpoint | Descrição |
+| Método | Endpoint | Situação |
 |---|---|---|
-| GET | `/health` | Verifica o funcionamento da API e do modelo |
-| POST | `/v1/predicao/features` | Realiza previsão utilizando características calculadas |
-| POST | `/v1/predicao/sensores` | Realiza previsão utilizando janelas EDA/ACC |
+| GET | `/health` | Verifica o modelo carregado |
+| POST | `/v1/predicao/features` | Funciona com as quatro características do IF V2 |
+| POST | `/v1/predicao/sensores` | Ainda não compatível com o IF V2: entrada atual contém EDA/ACC, mas não BVP |
 
-As respostas das previsões incluem o score do modelo, o limiar e a classificação experimental.
+As saídas são experimentais e não representam avaliação médica.
 
-## Documentação adicional
+## Documentação e reprodução dos experimentos
 
-Para mais detalhes sobre o treinamento e a integração, consulte:
+- `ml/README.md`: detalhes sobre IA, execução local e pesquisa.
+- `ml/notebooks/`: experimentos e comparações.
+- `ml/resultados/`: resultados comparativos publicados.
+- `docs/INTEGRACAO_IA.md`: documentação técnica da integração (deve ser mantida atualizada junto com o backend).
+- `ml/tests/`: testes automatizados da integração atual.
 
-- `ml/README.md`: documentação da inteligência artificial;
-- `ml/resultados/RELATORIO_FINAL.md`: resultados e métricas dos modelos;
-- `docs/INTEGRACAO_IA.md`: instruções técnicas da integração;
-- `ml/notebooks/`: notebooks utilizados no desenvolvimento;
-- `ml/tests/`: testes automatizados.
+O dataset `features_consolidado.csv` e os sinais por participante são mantidos fora do repositório público. Evite avaliar generalização com os mesmos exemplos usados para treinar o modelo; utilize validação com separação de participantes.
 
 ## Limitações atuais
 
-Apesar dos avanços, algumas partes do LIMIAR ainda estão em desenvolvimento:
-
-- A coleta de dados por sensores reais ainda não foi integrada;
-- Os exemplos utilizados nas análises são artificiais;
-- O histórico da IA é mantido somente durante a sessão;
-- O armazenamento SQLite ainda não foi implementado;
-- O sistema de autenticação continua demonstrativo;
-- A API ainda não possui autenticação e HTTPS para uso remoto;
-- O monitoramento contínuo e a política temporal de alertas ainda não estão integrados ao aplicativo;
-- Os modelos ainda não foram validados para detectar sobrecarga sensorial em pessoas com TEA.
+- Ainda não há simulação **contínua** do WESAD integrada ao aplicativo.
+- O fluxo de sensores sintéticos EDA/ACC precisa incorporar BVP para funcionar com o IF V2.
+- Não há coleta conectada a sensores reais.
+- O histórico da IA é mantido apenas durante a sessão.
+- SQLite e autenticação de produção não estão implementados.
+- A API não possui autenticação/HTTPS para exposição pública.
+- A política temporal de alertas automáticos ainda não está integrada.
+- Não há validação clínica para identificação de sobrecarga sensorial em pessoas com TEA.
 
 ## Próximos passos
 
-As próximas etapas previstas para o projeto são:
-
-1. Estudar e definir um dispositivo vestível compatível com os sinais utilizados no treinamento;
-2. Desenvolver a coleta e o processamento contínuo dos sinais;
-3. Implementar o armazenamento persistente das análises;
-4. Avaliar estratégias de alertas com controle de falsos positivos;
-5. Realizar novos testes de integração e validação;
-6. Melhorar a segurança e a privacidade dos dados;
-7. Continuar evoluindo a interface e a experiência do usuário.
-
-## Status atual do projeto
-
-**Treinamento experimental da IA:** concluído.
-
-**Comparação dos modelos:** concluída.
-
-**API FastAPI:** implementada e testada.
-
-**Integração React Native + IA:** implementada e testada com dados artificiais.
-
-**Testes em iPhone pelo Expo Go:** realizados com sucesso.
-
-**Integração com sensores físicos:** pendente.
-
-**Persistência dos dados:** pendente.
-
-**Validação para sobrecarga sensorial:** pendente.
-
-## Considerações finais
-
-Com essa atualização, conseguimos avançar da etapa de treinamento da inteligência artificial para uma integração funcional com o aplicativo LIMIAR.
-
-O aplicativo já consegue enviar dados artificiais para o backend, receber previsões calculadas pelo modelo treinado e apresentar os resultados na interface.
-
-Todo o código está organizado e disponível no GitHub para que os integrantes da equipe possam reproduzir os testes e continuar o desenvolvimento.
-
-O foco das próximas etapas será trabalhar com dados fisiológicos reais, melhorar o armazenamento das informações e continuar avaliando a confiabilidade da inteligência artificial.
+1. Implementar a **simulação contínua com janelas WESAD**, utilizando o Isolation Forest V2 e separação por participante.
+2. Implementar uma **política experimental de alertas**, por exemplo, três janelas positivas consecutivas com intervalo de espera de 300 segundos, e avaliar falsos positivos.
+3. Atualizar a documentação e verificar a consistência entre código, testes e métricas.
 
 ---
 
-**Projeto Integrador VI — LIMIAR**
-
-*Última atualização: 21/11/2026.*
+**Projeto Integrador VI — LIMIAR**  
+*Documentação atualizada em 30/11/2026.*

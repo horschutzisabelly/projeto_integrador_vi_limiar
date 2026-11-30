@@ -1,51 +1,72 @@
-"""Verificacao ponta a ponta HTTP da API com um modelo da equipe.
 
-Executar no diretorio ml/: python -m pytest tests/test_integracao_api.py -q
-Os dados da requisicao sao inteiramente artificiais.
-"""
-import os
+"""Teste HTTP do Isolation Forest V2."""
+import math
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from api_limiar import app, get_modelo
 
+MODELO = (
+    Path(__file__).resolve().parents[1]
+    / "modelos/LIMIAR_IsolationForest_V2.joblib"
+)
 
-MODELO = Path(__file__).parents[1] / 'modelos' / 'LIMIAR_N9_Random_Forest_experimental.joblib'
+FEATURES = {
+    "EDA_std": 0.5,
+    "EDA_mean": 2.0,
+    "ACC_std": 0.1,
+    "BVP_max": 20.0,
+}
 
 
-def test_contrato_http_modelo_real(monkeypatch):
-    assert MODELO.is_file(), 'Modelo N9 ausente. Inclua a pasta ml/modelos no checkout.'
-    monkeypatch.setenv('LIMIAR_MODEL_PATH', str(MODELO))
+def test_contrato_http_isolation_forest(monkeypatch):
+    assert MODELO.is_file(), "Modelo Isolation Forest V2 ausente."
+
+    monkeypatch.setenv("LIMIAR_MODEL_PATH", str(MODELO))
     get_modelo.cache_clear()
-    client = TestClient(app)
+
     try:
-        health = client.get('/health')
-        assert health.status_code == 200, health.text
-        corpo = health.json()
-        assert corpo['status'] == 'ok'
-        assert corpo['algoritmo'] == 'Random_Forest'
-        assert set(corpo['features']) == {'EDA_std', 'ACC_max', 'ACC_std', 'EDA_max'}
+        with TestClient(app) as client:
+            health = client.get("/health")
+            assert health.status_code == 200
+            assert health.json()["algoritmo"] == "IF_V2"
+            assert set(health.json()["features"]) == set(FEATURES)
 
-        exemplos = [
-            {'EDA_std': 0.01, 'ACC_max': 76.32, 'ACC_std': 1.47, 'EDA_max': 0.42},
-            {'EDA_std': 0.2, 'ACC_max': 135, 'ACC_std': 5, 'EDA_max': 4},
-        ]
-        for exemplo in exemplos:
-            resposta = client.post('/v1/predicao/features', json={'caracteristicas': exemplo})
+            resposta = client.post(
+                "/v1/predicao/features",
+                json={"caracteristicas": FEATURES},
+            )
             assert resposta.status_code == 200, resposta.text
-            payload = resposta.json()
-            assert 0 <= payload['score_modelo'] <= 1
-            assert 0 <= payload['limiar'] <= 1
-            assert payload['indicador_experimental'] in (0, 1)
 
-        resposta = client.post('/v1/predicao/sensores', json={
-            'eda': [1.1] * 120,
-            'acc': [[64.0, 0.0, 0.0]] * 960,
-            'unidades_eda': 'WESAD_ORIGINAL',
-            'unidades_acc': 'WESAD_ORIGINAL',
-        })
-        assert resposta.status_code == 200, resposta.text
-        assert 'features_utilizadas' in resposta.json()
+            dados = resposta.json()
+            assert math.isfinite(dados["score_modelo"])
+            assert math.isclose(
+                dados["limiar"],
+                -0.06258349050782852,
+                abs_tol=1e-10,
+            )
+            assert dados["indicador_experimental"] == int(
+                dados["score_modelo"] > dados["limiar"]
+            )
+
+            incompleta = client.post(
+                "/v1/predicao/features",
+                json={"caracteristicas": {"EDA_std": 0.5}},
+            )
+            assert incompleta.status_code == 422
+
+            # Endpoint antigo só recebe EDA e ACC.
+            # O IF V2 exige também BVP_max.
+            sensores = client.post(
+                "/v1/predicao/sensores",
+                json={
+                    "eda": [1.1] * 120,
+                    "acc": [[64.0, 0.0, 0.0]] * 960,
+                    "unidades_eda": "WESAD_ORIGINAL",
+                    "unidades_acc": "WESAD_ORIGINAL",
+                },
+            )
+            assert sensores.status_code == 422
     finally:
         get_modelo.cache_clear()
