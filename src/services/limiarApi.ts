@@ -179,3 +179,48 @@ export async function analisarJanelaWESAD(
 
   return resposta;
 }
+
+export type JanelaSensoresCompletos = {
+  eda: number[];
+  acc: number[][];
+  bvp: number[];
+  unidades_eda: 'WESAD_ORIGINAL';
+  unidades_acc: 'WESAD_ORIGINAL';
+  unidades_bvp: 'WESAD_ORIGINAL';
+};
+
+export type ResultadoRF09RF10 = ResultadoLimiar & {
+  algoritmo: string;
+  bpm_estimado: number | null;
+  features_utilizadas: Record<string, number>;
+};
+
+export async function analisarSensoresCompletos(
+  janela: JanelaSensoresCompletos,
+): Promise<ResultadoRF09RF10> {
+  const resposta = await requisicao<ResultadoRF09RF10>(
+    '/v1/predicao/sensores-completos',
+    janela,
+  );
+
+  validarResultado(resposta);
+
+  if (
+    resposta.algoritmo !== 'IF_V2' ||
+    (
+      resposta.bpm_estimado !== null &&
+      (
+        typeof resposta.bpm_estimado !== 'number' ||
+        !Number.isFinite(resposta.bpm_estimado)
+      )
+    ) ||
+    !resposta.features_utilizadas ||
+    Object.values(resposta.features_utilizadas).some(
+      valor => typeof valor !== 'number' || !Number.isFinite(valor)
+    )
+  ) {
+    throw new Error('Resultado inválido dos RF09 e RF10.');
+  }
+
+  return resposta;
+}
