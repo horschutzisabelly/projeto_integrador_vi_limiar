@@ -1,4 +1,7 @@
-import type {JanelaSensores} from '../services/limiarApi';
+import type {
+  JanelaSensores,
+  JanelaSensoresCompletos,
+} from '../services/limiarApi';
 
 // Valores inteiramente artificiais para demonstrar a comunicacao com o modelo.
 // Nao provem de um participante e nao possuem valor clinico.
@@ -37,5 +40,36 @@ export function criarJanelaArtificial(): JanelaSensores {
     acc,
     unidades_eda: 'WESAD_ORIGINAL',
     unidades_acc: 'WESAD_ORIGINAL',
+  };
+}
+
+export function criarJanelaRF09RF10(): JanelaSensoresCompletos {
+  // EDA: 120 amostras em 30 segundos (4 Hz)
+  const eda = Array.from({length: 120}, (_, i) => {
+    const tempo = i / 4;
+    return 1.2 + 0.1 * Math.sin(2 * Math.PI * 0.2 * tempo);
+  });
+
+  // ACC: 960 amostras com três eixos (32 Hz)
+  const acc = Array.from({length: 960}, () => [
+    1.0,
+    0.1,
+    0.0,
+  ]);
+
+  // BVP: 1920 amostras em 30 segundos (64 Hz)
+  // Sinal sintético periódico de 72 BPM
+  const bvp = Array.from({length: 1920}, (_, i) => {
+    const tempo = i / 64;
+    return Math.sin(2 * Math.PI * (72 / 60) * tempo);
+  });
+
+  return {
+    eda,
+    acc,
+    bvp,
+    unidades_eda: 'WESAD_ORIGINAL',
+    unidades_acc: 'WESAD_ORIGINAL',
+    unidades_bvp: 'WESAD_ORIGINAL',
   };
 }

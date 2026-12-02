@@ -8,12 +8,19 @@ import {
   View,
 } from 'react-native';
 
-import {EXEMPLOS_FEATURES, criarJanelaArtificial} from '../fixtures/limiarExemplos';
+import {
+  EXEMPLOS_FEATURES,
+  criarJanelaArtificial,
+  criarJanelaRF09RF10,
+} from '../fixtures/limiarExemplos';
+
 import {
   analisarFeatures,
   analisarSensores,
+  analisarSensoresCompletos,
   obterUrlAPI,
   verificarAPI,
+  type ResultadoRF09RF10,
   type SaudeLimiar,
 } from '../services/limiarApi';
 import type {RegistroAnaliseIA, ResultadoLimiar} from '../types/analiseIA';
@@ -48,6 +55,10 @@ export default function AnaliseIA({
   const [erro, setErro] = useState('');
   const [resultado, setResultado] = useState<ResultadoLimiar | null>(null);
   const [ultimoExemplo, setUltimoExemplo] = useState('');
+  const [resultadoRF, setResultadoRF] =
+    useState<ResultadoRF09RF10 | null>(null);
+  const [carregandoRF, setCarregandoRF] = useState(false);
+  const [erroRF, setErroRF] = useState('');
 
   async function atualizarConexao() {
     setCarregandoConexao(true);
@@ -96,6 +107,38 @@ export default function AnaliseIA({
     }
   }
 
+  async function executarTesteRF09RF10() {
+  if (carregandoRF || carregandoPrevisao) return;
+
+  setCarregandoRF(true);
+  setErroRF('');
+  setResultadoRF(null);
+
+  try {
+    const janela = criarJanelaRF09RF10();
+
+    const resposta = await analisarSensoresCompletos(janela);
+
+    setResultadoRF(resposta);
+
+    onRegistrar({
+      id: `rf09-rf10-${Date.now()}`,
+      dataHora: new Date().toLocaleString('pt-BR'),
+      exemplo: 'Análise fisiológica experimental — sinais sintéticos',
+      origem: 'features',
+      resultado: resposta,
+    });
+  } catch (falha) {
+    setErroRF(
+      falha instanceof Error
+        ? falha.message
+        : 'Não foi possível executar a análise fisiológica experimental.',
+    );
+  } finally {
+    setCarregandoRF(false);
+  }
+}
+  
   const ocupado = carregandoPrevisao || carregandoConexao;
 
   return (
@@ -179,6 +222,113 @@ export default function AnaliseIA({
             </Text>
           </View>
         )}
+
+        <View style={styles.cartao}>
+          <Text style={styles.sobretitulo}>
+            PROCESSAMENTO FISIOLÓGICO
+          </Text>
+
+          <Text style={styles.subtitulo}>
+            Análise de Sinais Fisiológicos
+          </Text>
+
+          <Text style={styles.textoPequeno}>
+            Extração de características fisiológicas e inferência
+            experimental por inteligência artificial, utilizando
+            sinais sintéticos de EDA, ACC e BVP.
+          </Text>
+
+          <Pressable
+            accessibilityRole="button"
+            disabled={carregandoRF || carregandoPrevisao}
+            onPress={() => void executarTesteRF09RF10()}
+            style={[
+              styles.botao,
+              (carregandoRF || carregandoPrevisao) &&
+                styles.desabilitado,
+            ]}
+          >
+            <Text style={styles.botaoTexto}>
+              {carregandoRF
+                ? 'Processando sinais...'
+                : 'Executar análise experimental'}
+            </Text>
+          </Pressable>
+
+          {carregandoRF && (
+            <ActivityIndicator color="#315D50" />
+          )}
+
+          {erroRF !== '' && (
+            <View style={styles.erro}>
+              <Text accessibilityRole="alert" style={styles.erroTexto}>
+                {erroRF}
+              </Text>
+            </View>
+          )}
+
+          {resultadoRF && (
+            <View style={styles.resultado}>
+              <Text style={styles.sobretitulo}>
+                PARÂMETROS FISIOLÓGICOS
+              </Text>
+
+              <Text style={styles.subtitulo}>
+                Frequência cardíaca estimada
+              </Text>
+
+              <Text style={styles.resultadoTitulo}>
+                {resultadoRF.bpm_estimado === null
+                  ? 'Indisponível'
+                  : `${resultadoRF.bpm_estimado.toFixed(2)} BPM`}
+              </Text>
+
+              <Text style={styles.sobretitulo}>
+                EXTRAÇÃO DE CARACTERÍSTICAS
+              </Text>
+
+              <Text style={styles.subtitulo}>
+                Vetor de características
+              </Text>
+
+              {Object.entries(resultadoRF.features_utilizadas).map(
+                ([nome, valor]) => (
+                  <Text key={nome} style={styles.textoPequeno}>
+                    {nome}: {valor.toFixed(6)}
+                  </Text>
+                ),
+              )}
+
+              <Text style={styles.sobretitulo}>
+                INFERÊNCIA COMPUTACIONAL
+              </Text>
+
+              <Text style={styles.texto}>
+                Modelo: {resultadoRF.algoritmo}
+              </Text>
+
+              <Text style={styles.texto}>
+                Score: {resultadoRF.score_modelo.toFixed(6)}
+              </Text>
+
+              <Text style={styles.texto}>
+                Limiar: {resultadoRF.limiar.toFixed(6)}
+              </Text>
+
+              <Text style={styles.valor}>
+                {resultadoRF.indicador_experimental === 1
+                  ? 'Padrão fisiológico anômalo identificado'
+                  : 'Nenhuma anomalia acima do limiar'}
+              </Text>
+
+              <Text style={styles.textoPequeno}>
+                Resultado gerado com sinais artificiais.
+                Não representa uma medição clínica ou
+                identificação de sobrecarga sensorial.
+              </Text>
+            </View>
+          )}
+        </View>
 
         <SimulacaoWESAD onRegistrar={onRegistrar} />
         <View style={styles.cartao}>
