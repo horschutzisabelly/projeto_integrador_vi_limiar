@@ -138,7 +138,7 @@ export default function AnaliseIA({
     setCarregandoRF(false);
   }
 }
-  
+
   const ocupado = carregandoPrevisao || carregandoConexao;
 
   return (
