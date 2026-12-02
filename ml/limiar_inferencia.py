@@ -13,13 +13,16 @@ from typing import Any, Mapping, Sequence
 import joblib
 import numpy as np
 import pandas as pd
+from scipy.signal import butter, sosfiltfilt, find_peaks
 
 FS_EDA = 4
 FS_ACC = 32
+FS_BVP = 64
 JANELA_S = 30
 PASSO_S = 15
 AMOSTRAS_EDA = JANELA_S * FS_EDA
 AMOSTRAS_ACC = JANELA_S * FS_ACC
+AMOSTRAS_BVP = JANELA_S * FS_BVP
 FEATURES_PERMITIDAS = {
     'BVP_mean', 'BVP_std', 'BVP_min', 'BVP_max',
     'EDA_mean', 'EDA_std', 'EDA_min', 'EDA_max',
@@ -110,6 +113,158 @@ def inferir_features(bundle: dict[str, Any], frame: pd.DataFrame) -> pd.DataFram
     resultado['uso'] = 'APENAS_PESQUISA'
     return resultado
 
+def extrair_features_bvp(bvp: Sequence[float]) -> dict[str, float]:
+    """
+    RF09 — Extrai atributos estatísticos do sinal BVP.
+
+    Espera uma janela de 30 segundos, com frequência
+    de amostragem de 64 Hz, totalizando 1920 amostras.
+
+    Não estima BPM nesta etapa.
+    """
+    sinal = np.asarray(bvp, dtype=float)
+
+    if sinal.shape != (AMOSTRAS_BVP,):
+        raise ValueError(
+            f"BVP deve conter {AMOSTRAS_BVP} amostras. "
+            f"Recebido: {sinal.shape}"
+        )
+
+    if not np.isfinite(sinal).all():
+        raise ValueError(
+            "BVP contém valores inválidos (NaN ou infinito)."
+        )
+
+    return {
+        "BVP_mean": float(sinal.mean()),
+        "BVP_std": float(sinal.std(ddof=0)),
+        "BVP_min": float(sinal.min()),
+        "BVP_max": float(sinal.max()),
+    }
+
+def estimar_bpm_bvp(bvp: Sequence[float]) -> float | None:
+    """
+    Estima BPM experimental a partir do BVP do WESAD.
+
+    Espera 30 segundos de sinal a 64 Hz.
+
+    Retorna None quando não há picos suficientes
+    para estimar a frequência cardíaca.
+
+    Não é uma medição clínica validada.
+    """
+    sinal = np.asarray(bvp, dtype=float)
+
+    if sinal.shape != (AMOSTRAS_BVP,):
+        raise ValueError(
+            f"BVP deve conter {AMOSTRAS_BVP} amostras."
+        )
+
+    if not np.isfinite(sinal).all():
+        raise ValueError("BVP contém valores inválidos.")
+
+    if np.std(sinal) < 1e-10:
+        return None
+
+    # Filtra frequências entre 0,7 e 3,0 Hz.
+    # Faixa aproximada de 42 a 180 BPM.
+    filtro = butter(
+        3,
+        [0.7, 3.0],
+        btype="bandpass",
+        fs=FS_BVP,
+        output="sos",
+    )
+
+    filtrado = sosfiltfilt(filtro, sinal)
+
+    amplitude = np.percentile(filtrado, 95) - np.percentile(
+        filtrado, 5
+    )
+
+    if amplitude < 1e-10:
+        return None
+
+    picos, _ = find_peaks(
+        filtrado,
+        distance=int(FS_BVP * 0.33),
+        prominence=amplitude * 0.2,
+    )
+
+    if len(picos) < 3:
+        return None
+
+    intervalos = np.diff(picos) / FS_BVP
+
+    # Elimina intervalos fora da faixa experimental.
+    intervalos = intervalos[
+        (intervalos >= 1 / 3.0) &
+        (intervalos <= 1 / 0.7)
+    ]
+
+    if len(intervalos) < 2:
+        return None
+
+    bpm = 60.0 / float(np.median(intervalos))
+
+    return round(bpm, 2)
+
+def consolidar_vetor_inferencia(
+    eda: Sequence[float],
+    acc: Sequence[Sequence[float]],
+    bvp: Sequence[float],
+    features_modelo: Sequence[str],
+) -> dict:
+    """
+    RF10 — Consolida os atributos fisiológicos
+    para inferência com o Isolation Forest V2.
+
+    Utiliza EDA, ACC e BVP pré-processados.
+
+    Não altera o modelo treinado.
+    """
+
+    # RF06 e RF07 — características de EDA e ACC
+    features_eda_acc = extrair_features_janela(
+        eda,
+        acc,
+    )
+
+    # RF09 — características de BVP
+    features_bvp = extrair_features_bvp(bvp)
+
+    # Estimativa experimental de BPM
+    bpm = estimar_bpm_bvp(bvp)
+
+    # Todas as características disponíveis
+    atributos = {
+        **features_eda_acc,
+        **features_bvp,
+    }
+
+    # Montagem conforme o modelo treinado
+    vetor_modelo = {}
+
+    for feature in features_modelo:
+        if feature not in atributos:
+            raise ValueError(
+                f"Característica ausente: {feature}"
+            )
+
+        valor = float(atributos[feature])
+
+        if not np.isfinite(valor):
+            raise ValueError(
+                f"Valor inválido para {feature}"
+            )
+
+        vetor_modelo[feature] = valor
+
+    return {
+        "atributos_extraidos": atributos,
+        "bpm_estimado": bpm,
+        "vetor_inferencia": vetor_modelo,
+    }
 
 def extrair_features_janela(eda: Sequence[float], acc: Sequence[Sequence[float]], *,
                              unidades_eda: str = 'WESAD_ORIGINAL',

@@ -11,7 +11,13 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from simulacao_wesad import listar_participantes, obter_janela
 
-from limiar_inferencia import AVISO, carregar_bundle, inferir_features, inferir_sensores
+from limiar_inferencia import (
+    AVISO,
+    carregar_bundle,
+    inferir_features,
+    inferir_sensores,
+    consolidar_vetor_inferencia,
+)
 import pandas as pd
 
 app = FastAPI(title='LIMIAR — API experimental WESAD', version='0.1.0')
@@ -46,6 +52,15 @@ class SensorRequest(BaseModel):
     acc: list[list[float]] = Field(min_length=960, max_length=960)
     unidades_eda: Literal['WESAD_ORIGINAL']
     unidades_acc: Literal['WESAD_ORIGINAL']
+
+class SensorCompletoRequest(BaseModel):
+    eda: list[float] = Field(min_length=120, max_length=120)
+    acc: list[list[float]] = Field(min_length=960, max_length=960)
+    bvp: list[float] = Field(min_length=1920, max_length=1920)
+
+    unidades_eda: Literal["WESAD_ORIGINAL"]
+    unidades_acc: Literal["WESAD_ORIGINAL"]
+    unidades_bvp: Literal["WESAD_ORIGINAL"]
 
 @app.get('/health')
 def health():
@@ -125,3 +140,42 @@ def janela_simulacao(participante: str, indice: int):
         raise HTTPException(status_code=422, detail=str(exc))
     except FileNotFoundError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
+
+@app.post("/v1/predicao/sensores-completos")
+def predicao_sensores_completos(body: SensorCompletoRequest):
+    try:
+        bundle = get_modelo()
+
+        # RF09 e RF10: extração e consolidação.
+        consolidado = consolidar_vetor_inferencia(
+            eda=body.eda,
+            acc=body.acc,
+            bvp=body.bvp,
+            features_modelo=bundle["features"],
+        )
+
+        # Monta o DataFrame na ordem do modelo.
+        vetor = consolidado["vetor_inferencia"]
+        dados = pd.DataFrame([vetor], columns=bundle["features"])
+
+        # Executa o Isolation Forest V2.
+        resultado = inferir_features(bundle, dados).iloc[0]
+
+        return {
+            "algoritmo": bundle["algoritmo"],
+            "score_modelo": float(resultado["score_modelo"]),
+            "limiar": float(resultado["limiar"]),
+            "indicador_experimental": int(
+                resultado["indicador_experimental"]
+            ),
+            "interpretacao": str(resultado["interpretacao"]),
+            "features_utilizadas": vetor,
+            "bpm_estimado": consolidado["bpm_estimado"],
+            "aviso": AVISO,
+        }
+
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=str(exc),
+        )
